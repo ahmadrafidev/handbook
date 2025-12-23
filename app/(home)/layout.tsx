@@ -11,12 +11,12 @@ export default function Layout({ children }: LayoutProps<'/'>) {
           <p className="text-center text-sm text-fd-foreground">
             built by{' '}
             <a
-              href="https://x.com/arayyye"
+              href="https://x.com/rafiiwirana"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium underline decoration-fd-muted-foreground/30 underline-offset-4 transition-colors hover:text-fd-foreground hover:decoration-fd-foreground/50"
             >
-              arayyye
+              Rafi
             </a>
           </p>
         </div>
