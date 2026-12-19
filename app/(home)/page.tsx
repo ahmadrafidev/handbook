@@ -90,6 +90,18 @@ export default function HomePage() {
             <ExternalLink className="h-3 w-3" />
           </a>
         </div>
+
+        <div className="flex justify-center">
+          <a
+            href="https://aiforui.dev/skills"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-fd-border bg-fd-card px-3 py-1.5 text-sm transition-colors hover:bg-fd-accent"
+          >
+            AI Skills
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
       </div>
     </main>
   );
