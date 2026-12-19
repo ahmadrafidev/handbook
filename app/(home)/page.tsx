@@ -63,7 +63,7 @@ export default function HomePage() {
         {/* Social Links */}
         <div className="flex flex-wrap justify-center gap-2">
           <a
-            href="https://www.rafiwirana.co/"
+            href="https://rafiwirana.xyz/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-md border border-fd-border bg-fd-card px-3 py-1.5 text-sm transition-colors hover:bg-fd-accent"
