@@ -41,7 +41,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 text-center">
             <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
               devbook - an opinionated engineering handbook
             </h1>
