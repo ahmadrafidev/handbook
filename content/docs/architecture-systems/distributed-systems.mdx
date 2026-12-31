@@ -1,100 +1,107 @@
 ---
 title: Distributed Systems
-description: Principles and patterns for building reliable distributed systems
+description: Assume the network will fail, then design retries, timeouts, and consistency on purpose
 ---
 
 # Distributed Systems
 
-Distributed systems involve multiple computers working together to appear as a single coherent system.
+A distributed system is several processes that have to agree while the network lies. Messages arrive late, twice, or never. Clocks drift. A node can be up for you and down for someone else.
 
-## Key Concepts
+I treat distribution as a cost. Pay it when one machine or one deployable cannot meet the need. Do not pay it for fashion.
 
-### CAP Theorem
-You can only guarantee two of three:
-- **C**onsistency: All nodes see the same data
-- **A**vailability: Every request gets a response
-- **P**artition Tolerance: System works despite network failures
+## The failures you have to assume
 
-### Eventual Consistency
-Data will become consistent over time, but may be temporarily inconsistent.
+- A request times out after the server already committed
+- A retry duplicates a write
+- A replica is behind
+- A dependency is slow, which is worse than down
+- Two writers update the same record
 
-### Strong Consistency
-All reads return the most recent write.
+If the design only works when every call succeeds, it is not finished.
 
-## Common Challenges
+## Consistency, said plainly
 
-### Network Failures
-- Timeouts
-- Packet loss
-- Network partitions
-- Latency
+**Strong consistency** means a read sees the latest write. It is easier to reason about and harder to keep fast across regions.
 
-### Concurrent Operations
-- Race conditions
-- Deadlocks
-- Distributed transactions
+**Eventual consistency** means a read may be stale for a while, then catch up. It is fine for feeds, counters, and caches. It is a poor fit for "did this payment succeed?"
 
-### Data Consistency
-- Replication lag
-- Conflict resolution
-- Version vectors
+CAP is a reminder, not a personality quiz. When the network partitions, you choose whether to refuse some requests or serve possibly stale data. Most product systems already made that choice. Write it down.
 
-## Patterns & Solutions
+## Timeouts, retries, and idempotency
 
-### Service Discovery
-Automatically detect network locations of service instances.
+Every remote call needs a timeout. A call with no timeout can pin a worker until the process dies.
 
-### Load Balancing
-Distribute requests across multiple servers.
+Retry only when the operation is safe to repeat, or when you have an idempotency key. Use backoff and jitter. Retrying immediately in a loop is how a blip becomes an outage.
 
-### Circuit Breaker
-Prevent cascading failures by stopping requests to failing services.
+```typescript
+async function charge(invoiceId: string, idempotencyKey: string) {
+  return fetch("/v1/charges", {
+    method: "POST",
+    headers: {
+      "Idempotency-Key": idempotencyKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ invoiceId }),
+    signal: AbortSignal.timeout(3000),
+  });
+}
+```
 
-### Saga Pattern
-Manage distributed transactions with compensating actions.
+Make writes idempotent. `PUT` a known resource, or store the idempotency key with the result. "Create payment" without a key will double-charge on retry.
 
-### Event Sourcing
-Store state as sequence of events.
+## Stop cascading failure
 
-### CQRS (Command Query Responsibility Segregation)
-Separate read and write models.
+A slow dependency should not take the caller down with it.
 
-## Communication Patterns
+- Bound concurrency
+- Fail fast when a dependency is unhealthy
+- Use a circuit breaker so you stop calling a dead service
+- Shed load before the queue grows without limit
+- Degrade: serve a cached page, hide a noncritical widget
 
-### Synchronous
-- REST APIs
-- gRPC
-- GraphQL
+```typescript
+if (billingBreaker.isOpen()) {
+  return fallbackInvoiceStatus(invoiceId);
+}
+```
 
-### Asynchronous
-- Message queues (RabbitMQ, SQS)
-- Pub/Sub (Redis, Kafka)
-- Event streaming
+## Communication
 
-## Consensus Algorithms
+Use synchronous HTTP or gRPC when the caller needs the answer now. Use a queue or log when the work can wait: email, projections, fan-out.
 
-### Raft
-Leader-based consensus for log replication.
+Async is not automatically more reliable. You still need retries, dead-letter handling, and a way to see stuck messages.
 
-### Paxos
-Distributed consensus protocol.
+Keep the contract explicit. Version it. See [API](/docs/backend-infrastructure/api).
 
-### Two-Phase Commit
-Coordinate distributed transactions.
+## Patterns, used sparingly
 
-## Monitoring & Observability
+**Saga:** a sequence of local transactions with compensating actions. Use it when a business flow crosses services and a distributed lock would be worse.
 
-- Distributed tracing
-- Centralized logging
-- Metrics collection
-- Health checks
+**Outbox:** write the event in the same database transaction as the state change, then publish. This avoids "saved the row, failed to emit the event."
 
-## Best Practices
+**CQRS / event sourcing:** useful when read and write shapes truly diverge, or when the event log is the product. Heavy for ordinary CRUD.
 
-- Design for failure
-- Implement retries with exponential backoff
-- Use idempotent operations
-- Monitor system health
-- Plan for scalability
-- Document system architecture
+**Service discovery and load balancing:** table stakes once you have more than one instance. They do not solve consistency.
 
+## Consensus, only when you need it
+
+Raft, Paxos, and two-phase commit exist because agreement is hard. Most product teams should use a database or a managed log that already solved this, not implement consensus.
+
+Two-phase commit across services is fragile. Prefer a saga or a single transactional boundary.
+
+## Observability
+
+You cannot debug a distributed failure from one process log.
+
+- Correlate requests with a trace ID
+- Log the dependency, the timeout, and the retry count
+- Measure latency and error rate per dependency
+- Health checks should test the things the instance needs to serve traffic
+
+See [Monitoring and Logging](/docs/backend-infrastructure/monitoring-and-logging).
+
+## What I skip
+
+I skip splitting a monolith because the diagram looks modern. I skip "event-driven" as a synonym for "we have Kafka." I skip retries without idempotency.
+
+Start with one system that is easy to reason about. Distribute the part that has earned it. Related: [Software Architecture](/docs/architecture-systems/software-architecture), [Microservices](/docs/architecture-systems/microservices), [Scalability](/docs/architecture-systems/scalability).

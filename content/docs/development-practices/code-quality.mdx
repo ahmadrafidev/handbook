@@ -1,51 +1,83 @@
 ---
 title: Code Quality
-description: Maintaining high code quality through tools and practices
+description: Keep the codebase readable, typed, and boring enough that change stays cheap
 ---
 
 # Code Quality
 
-Code quality ensures maintainable, reliable, and efficient software.
+Code quality is how expensive the next change will be. If a teammate can find the behavior, understand the names, and change it without fear, the quality is good enough. If every edit needs archaeology, it is not.
 
-## Static Analysis
+I care more about readability and feedback loops than about a dashboard of metrics.
 
-### Linters
+## Make the code obvious
 
-```bash
-# ESLint
-npm install -D eslint
+Write for the person who will read this at 6pm on a Friday.
 
-# Biome
-npm install -D @biomejs/biome
-```
-
-### Type Checking
+- Name things after the domain: `invoiceTotal`, not `data2`
+- Keep functions short enough to hold one idea
+- Prefer early returns over nested branches
+- Delete dead code. Commented-out code is not documentation
+- Put comments on why, not on what the next line already says
 
 ```typescript
-// TypeScript for type safety
-const greeting: string = "Hello"
+// Harder to trust
+function p(d) {
+  if (d) {
+    if (d.ok) {
+      return d.v * 1.11;
+    }
+  }
+}
+
+// Easier to change
+function invoiceTotal(invoice: Invoice | null): number {
+  if (!invoice?.isPayable) return 0;
+  return invoice.subtotal * TAX_RATE;
+}
 ```
 
-## Code Metrics
+Consistency beats personal taste. Follow the repo's formatter and naming. Do not restyle a file in a feature PR.
 
-- **Cyclomatic Complexity**: Measure code complexity
-- **Code Coverage**: Test coverage percentage
-- **Code Churn**: Frequency of changes
-- **Technical Debt**: Accumulated shortcuts
+## Let tools catch the cheap mistakes
 
-## Quality Tools
+A formatter and a linter should run in CI and, ideally, on save. I like Biome when the repo wants one fast tool. ESLint plus Prettier is fine when the ecosystem already depends on it. Pick one setup and stop debating it in review.
 
-- ESLint / Biome
-- TypeScript
-- Prettier
-- SonarQube
-- CodeClimate
+TypeScript is the default for application code. Strict mode is worth the friction. `any` is a hole you will fall into later.
 
-## Best Practices
+```typescript
+function greet(name: string): string {
+  return `Hello, ${name}`;
+}
+```
 
-- Write readable code
-- Keep functions small
-- Follow naming conventions
-- Write tests
-- Review code regularly
+Types do not replace tests. They catch a different class of mistake.
 
+## Tests as a quality tool
+
+Write tests for behavior that would hurt if it broke: money, auth, permissions, and the bug you just fixed. Coverage percentage is a weak proxy. A suite that asserts implementation details will punish refactors and still miss the real bug.
+
+See [Testing](/docs/development-practices/testing).
+
+## Metrics, used lightly
+
+Cyclomatic complexity, churn, and coverage can point at a hot file. They cannot tell you whether the design is right.
+
+Use them to find candidates:
+
+- A file that changes every week and has no tests
+- A function with more branches than a person can hold
+- A module that every feature has to touch
+
+Then read the code. Do not open a quality initiative because a score moved by two points.
+
+## Review is part of quality
+
+CI cannot tell you that the name is misleading or that the empty state is missing. That is what [Code Review](/docs/development-practices/code-review) is for.
+
+The author still owns the first pass. Self-review the diff. Remove debug logs. Leave the code quieter than you found it.
+
+## What I skip
+
+I skip quality theater: a new scanner with no owner, a coverage gate that people game, a rewrite justified only by "clean code."
+
+Improve the files you are already changing. Leave a small, local mess if fixing it would mix an unrelated refactor into a risky PR. Open a second change when the cleanup is real.

@@ -1,81 +1,89 @@
 ---
 title: Code Review
-description: Effective code review practices and guidelines
+description: Review the change that was asked for, and write comments a person can act on
 ---
 
 # Code Review
 
-Code reviews are crucial for maintaining code quality, knowledge sharing, and team growth.
+Code review is how a team keeps a shared standard without turning every change into a meeting. The author wants a decision. The reviewer wants enough context to make one.
 
-## Purpose of Code Reviews
+A good review protects users and the next person who has to read the code. It is a poor place to redesign the feature, restyle the file, or prove that you would have written it differently.
 
-- Catch bugs and logic errors early
-- Ensure code quality and consistency
-- Share knowledge across the team
-- Improve overall codebase maintainability
+## What I look for
 
-## Review Checklist
+Read the description first. Then read the diff as the change that was requested.
 
-### Functionality
-- Does the code do what it's supposed to do?
-- Are edge cases handled?
-- Is error handling appropriate?
+In order:
 
-### Code Quality
-- Is the code readable and maintainable?
-- Are naming conventions followed?
-- Is there unnecessary complexity?
-- Are there code smells?
+1. **Correctness.** Does it do what it claims? Are empty, error, and permission cases handled?
+2. **Safety.** Is user input trusted? Are secrets in the repo? Can this leak data?
+3. **Clarity.** Will the next person understand the names, the flow, and the failure path?
+4. **Tests.** Do they prove the behavior, including the bug that just got fixed?
+5. **Scope.** Did unrelated cleanup sneak in?
 
-### Testing
-- Are there adequate tests?
-- Do tests cover edge cases?
-- Are tests meaningful and maintainable?
+Performance and architecture matter when the change can actually hurt them. A 20-line form fix does not need a lecture on caching.
 
-### Performance
-- Are there obvious performance issues?
-- Are database queries optimized?
-- Is caching used appropriately?
+## What I leave to tools
 
-### Security
-- Are there security vulnerabilities?
-- Is user input validated?
-- Are secrets properly managed?
+Linters, formatters, and type checkers should catch style, unused imports, and obvious type holes. If CI is red, the review can wait.
 
-## Best Practices
+Do not spend a review arguing about quote style. Spend it on the branch that deletes the wrong row.
 
-### For Authors
-- Keep changes small and focused
-- Provide context in the PR description
-- Self-review before requesting review
-- Be open to feedback
+## How to comment
 
-### For Reviewers
-- Be respectful and constructive
-- Explain the "why" behind suggestions
-- Distinguish between blocking and non-blocking comments
-- Respond in a timely manner
+Say what is wrong, why it matters, and what would make it acceptable. Label the weight so the author knows what blocks merge.
 
-## Review Comments
+```markdown
+Blocking: this handler returns 200 when the session cookie is missing.
 
-### Good Examples
-```
-"Consider using a Set here for O(1) lookups instead of O(n) 
-with array.includes(). This will improve performance when 
-the array grows large."
+Suggestion: if this list grows, a Map will beat repeated `find` calls.
+
+Question: is the timeout here covering a known race, or leftover debug?
+
+Nit: `data` would be clearer as `invoice`.
 ```
 
-### Avoid
-```
+Weak comments force the author to guess:
+
+```markdown
 "This is wrong."
 "Why did you do it this way?"
+"I would have used a different pattern."
 ```
 
-## Automation
+If you suggest code, keep it small and explain the point:
 
-Use automated tools to catch common issues:
-- Linters (ESLint, Biome)
-- Formatters (Prettier)
-- Type checkers (TypeScript)
-- Security scanners
+````markdown
+This throws when `items` is empty. Return early:
 
+```ts
+if (items.length === 0) return [];
+```
+````
+
+Praise is fine when the work is genuinely careful. It does not replace reading the diff.
+
+## Authors make review cheaper
+
+The review starts before the reviewer arrives. Open a small PR. Write a description that states the why, the risk, and how to test. Self-review the diff. Point people at the files that matter.
+
+Then respond like a colleague:
+
+- Fix blocking issues
+- Answer questions
+- Disagree with a reason
+- Mark threads resolved when the work is done
+
+Details on opening the PR live in [Pull Request](/docs/development-practices/pull-request).
+
+## Speed and taste
+
+Review promptly. A PR that sits for three days goes stale, collects conflicts, and trains people to stop asking.
+
+Be direct and kind. "This will drop the session on refresh" is kinder than a vague "hmm" that hides a real bug.
+
+Do not approve what you did not read. Do not block a change because you prefer another library, unless the current choice breaks a team constraint.
+
+## When review is the wrong tool
+
+If the disagreement is about product direction, take it to an RFC or a conversation. If the code is fine and the feature is wrong, say that separately. Review is for the change in front of you.

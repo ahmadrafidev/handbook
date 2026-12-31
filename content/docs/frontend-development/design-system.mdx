@@ -1,128 +1,114 @@
 ---
 title: Design System
-description: Building consistent, scalable design systems for digital products
+description: A small set of tokens, components, and rules that keep product UI consistent without slowing the team down
 ---
 
 # Design System
 
-A design system is a collection of reusable components, guidelines, and standards that ensure consistency across products.
+A design system is a shared constraint. It exists so product screens do not invent a new button, a new gray, or a new modal every sprint.
 
-## Core Components
+I want a system that is small enough to remember and strict enough to use. A 200-component library with no usage rules is a catalog. A handful of tokens and primitives with clear states is a system.
 
-### Design Tokens
+Start one when the same UI decisions keep repeating across screens or teams. Do not start one to decorate a single app.
+
+## Tokens first
+
+Tokens are the source of truth for color, space, type, radius, and motion. Components consume tokens. Screens consume components.
+
 ```typescript
-const tokens = {
-  colors: {
-    primary: '#0070f3',
-    secondary: '#7928ca',
-    neutral: {
-      100: '#fafafa',
-      900: '#171717'
-    }
+export const tokens = {
+  color: {
+    fg: "var(--color-fg)",
+    muted: "var(--color-muted)",
+    border: "var(--color-border)",
+    accent: "var(--color-accent)",
+    danger: "var(--color-danger)",
   },
-  spacing: {
-    xs: '4px',
-    sm: '8px',
-    md: '16px',
-    lg: '24px',
-    xl: '32px'
+  space: {
+    2: "0.5rem",
+    4: "1rem",
+    6: "1.5rem",
   },
-  typography: {
-    fontFamily: {
-      sans: 'Inter, system-ui, sans-serif',
-      mono: 'Menlo, monospace'
-    },
-    fontSize: {
-      sm: '14px',
-      base: '16px',
-      lg: '18px',
-      xl: '20px'
-    }
-  }
+  radius: {
+    md: "0.75rem",
+  },
+} as const;
+```
+
+Name tokens by role, not by appearance. `--color-muted` survives a palette change. `--gray-500` becomes a lie the moment the gray shifts.
+
+Keep the scale tight. If designers and engineers cannot list the spacing steps from memory, the scale is too big.
+
+## Components with real states
+
+Ship the primitives the product actually uses: button, input, select, dialog, toast, tabs, table, empty state. Each one needs the states people hit: default, hover, focus, disabled, loading, error.
+
+```tsx
+type ButtonProps = {
+  variant?: "primary" | "secondary" | "ghost";
+  size?: "sm" | "md";
+  isLoading?: boolean;
+} & React.ButtonHTMLAttributes<HTMLButtonElement>;
+```
+
+A component API should be boring. Variants belong in the system. One-off layout belongs on the page.
+
+Build interaction-heavy pieces on accessible primitives such as Radix UI or React Aria. The system should own the look. The primitive should own focus, keyboard, and ARIA.
+
+## Theming without drama
+
+Light and dark mode are token swaps, not a second component library.
+
+```css
+:root {
+  --color-bg: #ffffff;
+  --color-fg: #171717;
+}
+
+.dark {
+  --color-bg: #0a0a0a;
+  --color-fg: #fafafa;
 }
 ```
 
-### Component Library
-- Buttons
-- Forms and inputs
-- Cards
-- Modals
-- Navigation
-- Typography
-- Icons
+If a component hardcodes `#fff`, dark mode will find it.
 
-## Design Principles
+## Documentation that people use
 
-### Consistency
-Use the same patterns and components throughout.
+A component is not done when it renders in Storybook. It is done when someone can answer:
 
-### Accessibility
-- WCAG 2.1 AA compliance
-- Keyboard navigation
-- Screen reader support
-- Color contrast ratios
+- When do I use this instead of the nearby alternative?
+- Which props are public?
+- What does loading look like?
+- What is the keyboard behavior?
 
-### Scalability
-Design for growth and evolution.
+Show the states. Show a bad usage. Keep the docs next to the code.
 
-### Documentation
-Clear guidelines for usage and implementation.
+## Governance, lightly
 
-## Implementation
+Someone has to say no. Without that, the system becomes a junk drawer.
 
-### Component Structure
-```typescript
-interface ButtonProps {
-  variant?: 'primary' | 'secondary' | 'ghost'
-  size?: 'sm' | 'md' | 'lg'
-  disabled?: boolean
-  onClick?: () => void
-  children: React.ReactNode
-}
+A workable minimum:
 
-export function Button({
-  variant = 'primary',
-  size = 'md',
-  disabled = false,
-  ...props
-}: ButtonProps) {
-  // Implementation
-}
-```
+- New components need a real second use, or a clear product need
+- Breaking changes need a version and a migration note
+- Product teams can request a variant; they should not fork the button
+- Design and engineering review the same change
 
-### Theming
-```typescript
-const lightTheme = {
-  background: '#ffffff',
-  text: '#000000'
-}
+This can be one owner on a small team. It does not need a committee.
 
-const darkTheme = {
-  background: '#000000',
-  text: '#ffffff'
-}
-```
+## Tools
 
-## Tools & Libraries
+- Figma for the shared visual source
+- Tokens in code as the runtime source
+- Storybook for isolated states
+- Tailwind CSS or CSS variables for implementation
+- Radix UI, React Aria, or shadcn/ui as a starting kit, not as a substitute for decisions
 
-- **Figma**: Design and prototyping
-- **Storybook**: Component documentation
-- **Radix UI**: Unstyled, accessible components
-- **Tailwind CSS**: Utility-first CSS
-- **Shadcn UI**: Re-usable components
+The design engineering habits behind these components live in [Design Engineering](/docs/frontend-development/design-engineering).
 
-## Governance
+## When not to grow the system
 
-- Design review process
-- Component contribution guidelines
-- Version management
-- Breaking change policy
+Do not add a component for a one-off campaign layout. Do not add a token for a single illustration color. Do not block a product experiment on a perfect primitive.
 
-## Benefits
-
-- Faster development
-- Consistent user experience
-- Easier maintenance
-- Better collaboration between design and engineering
-- Reduced design debt
-
+Let the product prove the pattern. Then pull it into the system.

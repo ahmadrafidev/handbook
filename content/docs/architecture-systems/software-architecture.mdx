@@ -1,93 +1,97 @@
 ---
 title: Software Architecture
-description: Architectural patterns, principles, and design decisions for scalable systems
+description: Choose the simplest structure that keeps change cheap, and write down the decisions that will be expensive to reverse
 ---
 
 # Software Architecture
 
-Software architecture defines the high-level structure of software systems and the discipline of creating such structures.
+Architecture is the set of decisions that are hard to undo: where state lives, how modules talk, what can be deployed alone, and which constraints the rest of the code must respect.
 
-## Architectural Patterns
+I start with the simplest structure that matches the team and the product. A modular monolith with clear boundaries beats a fleet of services nobody can operate. Patterns are useful after the problem is real.
 
-### Layered Architecture
+## Default shape
+
+For most product teams, I want:
+
+- One deployable app, or a small number of them
+- Modules with explicit boundaries
+- A single source of truth for core data
+- Synchronous calls inside a request, async work for jobs that can wait
+- Decisions written down when they will be expensive to reverse
+
+Layered code is a fine default inside that app:
+
 ```
-Presentation Layer
-    ↓
-Business Logic Layer
-    ↓
-Data Access Layer
-    ↓
-Database
+UI / HTTP
+  → application use cases
+    → domain rules
+      → data access
 ```
 
-### Microservices
-- Independent, deployable services
-- Single responsibility
-- Decentralized data management
-- Service communication via APIs
+The point of the layers is direction. UI can call use cases. Domain rules should not import the database driver or the React tree.
 
-### Event-Driven Architecture
-- Asynchronous communication
-- Loose coupling
-- Event producers and consumers
-- Message queues/brokers
+## When to reach for a bigger pattern
 
-### Hexagonal Architecture (Ports & Adapters)
-- Core business logic isolated
-- External dependencies as adapters
-- Testable and flexible
+**Microservices** make sense when teams need independent deploy and scale, and when the operational cost is paid on purpose. They are a poor first architecture for a small product. See [Microservices](/docs/architecture-systems/microservices).
 
-## Design Principles
+**Event-driven flow** is useful when work should not block the request: emails, projections, fan-out. It is a poor way to hide a missing transaction.
 
-### SOLID Principles
-- **S**ingle Responsibility Principle
-- **O**pen/Closed Principle
-- **L**iskov Substitution Principle
-- **I**nterface Segregation Principle
-- **D**ependency Inversion Principle
+**Hexagonal / ports and adapters** is useful when the domain should survive a change of database, queue, or vendor. It is overhead if the app is a thin CRUD shell.
 
-### DRY (Don't Repeat Yourself)
-Avoid code duplication through abstraction and reusability.
+**Micro-frontends** are an org pattern more than a UI pattern. Use them when independent teams must ship independently. See [Micro-frontends](/docs/architecture-systems/micro-frontends).
 
-### KISS (Keep It Simple, Stupid)
-Favor simplicity over complexity.
+## Principles I actually use
 
-### YAGNI (You Aren't Gonna Need It)
-Don't add functionality until it's necessary.
+SOLID, DRY, KISS, and YAGNI are reminders, not a religion.
 
-## Architecture Decision Records (ADRs)
+- Keep a module responsible for one reason to change
+- Depend on a boundary, not on a vendor SDK sprinkled through the UI
+- Do not abstract on the first copy. Wait until the duplication hurts
+- Do not build the extension point for a feature nobody asked for
+- Prefer a boring design that a new teammate can follow
 
-Document important architectural decisions:
-- Context: What is the issue?
-- Decision: What did we decide?
-- Consequences: What are the impacts?
+If a principle makes the code harder to read, the principle lost.
 
-## Common Patterns
+## Write the decision down
 
-### Repository Pattern
-Abstracts data access logic.
+When a choice will be expensive to reverse, write a short ADR:
 
-### Factory Pattern
-Creates objects without specifying exact class.
+```markdown
+# ADR: Store invoices in Postgres, not in the billing vendor
 
-### Observer Pattern
-Defines subscription mechanism for events.
+## Context
+We need to query invoices by customer, status, and date. The vendor API cannot do that without exporting.
 
-### Strategy Pattern
-Defines family of algorithms, makes them interchangeable.
+## Decision
+Postgres is the source of truth. The vendor is a payment rail.
 
-## Trade-offs
+## Consequences
+We own migrations and backups. We can add reporting without a vendor ticket.
+```
 
-Every architectural decision involves trade-offs:
-- Performance vs Scalability
-- Consistency vs Availability (CAP theorem)
-- Complexity vs Flexibility
-- Cost vs Quality
+An ADR is for the future reader who asks "why is it like this?" It is not a novel.
 
-## Documentation
+## Trade-offs, named plainly
 
-- Architecture diagrams (C4 model)
-- Component relationships
-- Data flow diagrams
-- Deployment architecture
+Every structure buys one thing by spending another:
 
+- Speed of change vs isolation
+- Consistency vs availability under partition
+- Local simplicity vs independent deploy
+- Query flexibility vs write simplicity
+
+Name the trade-off in the decision. "We chose microservices for scalability" is not a trade-off. "We accepted operational cost so billing can deploy without the storefront" is.
+
+CAP, consistency models, and failure handling belong in [Distributed Systems](/docs/architecture-systems/distributed-systems) once the system is actually distributed.
+
+## Diagrams that earn their keep
+
+Draw the current system, not the aspirational one. A C4 context or container diagram is enough for most teams. Add a sequence diagram when a request crosses three systems and people keep getting the order wrong.
+
+If the diagram and the code disagree, the code is the truth and the diagram is a bug.
+
+## What I skip
+
+I skip pattern catalogs as architecture. Repository, Factory, Observer, and Strategy are local design tools. They do not tell you how to split a system.
+
+I also skip "best practice" stacks copied from a conference talk. The right architecture is the one this team can change next month without fear.

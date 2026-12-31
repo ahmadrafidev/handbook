@@ -1,776 +1,249 @@
 ---
 title: Web Performance
-description: Advanced web performance optimization techniques and strategies
+description: Measure real users, then fix the waits, shifts, and main-thread work they actually feel
 ---
 
 # Web Performance
 
-Web performance is critical for user experience, SEO, and business metrics. Every 100ms delay can reduce conversion by 7%.
+Performance work starts with measurement. A page can score well in Lighthouse and still feel slow on a mid-range phone with a cold cache. I care about what people wait for, what jumps under their cursor, and what blocks the next tap.
 
-## Performance Metrics
+Lab tools are useful. Real-user metrics decide whether the work mattered.
 
-### Core Web Vitals
+## The metrics that matter
 
-#### Largest Contentful Paint (LCP)
-**Target: < 2.5 seconds**
+Core Web Vitals are the current shared language:
 
-Measures loading performance - when the largest content element becomes visible.
+| Metric | What it captures | Good target |
+| --- | --- | --- |
+| LCP | When the main content appears | under 2.5s |
+| INP | How quickly the page responds to input | under 200ms |
+| CLS | How much the layout jumps | under 0.1 |
 
-```typescript
-// Monitor LCP
-import { onLCP } from 'web-vitals'
+INP replaced FID. FID only measured the delay before the browser started handling the first input. INP looks at the latency of interactions across the visit, which is closer to what people feel when a menu, filter, or form hesitates.
 
-onLCP((metric) => {
-  console.log('LCP:', metric.value)
-  
-  // Send to analytics
-  gtag('event', 'web_vitals', {
-    event_category: 'Web Vitals',
-    event_label: metric.id,
-    value: Math.round(metric.value),
-    metric_name: 'LCP'
-  })
-})
-```
-
-**Optimization:**
-```typescript
-// Preload LCP image
-<link rel="preload" as="image" href="/hero.jpg" />
-
-// Priority hint
-<img src="/hero.jpg" fetchpriority="high" />
-
-// Next.js Image with priority
-<Image src="/hero.jpg" priority />
-```
-
-#### First Input Delay (FID)
-**Target: < 100 milliseconds**
-
-Measures interactivity - time from first user interaction to browser response.
+TTFB, FCP, and TBT are still useful diagnostics. They explain a bad vital. They are not the goal.
 
 ```typescript
-import { onFID } from 'web-vitals'
+import { onCLS, onINP, onLCP } from "web-vitals";
 
-onFID((metric) => {
-  console.log('FID:', metric.value)
-})
+onLCP(console.log);
+onINP(console.log);
+onCLS(console.log);
 ```
 
-**Optimization:**
-```typescript
-// Code splitting
-const HeavyComponent = lazy(() => import('./HeavyComponent'))
+Use the standard targets above. A stricter internal budget is fine. Publishing two different LCP numbers on two different notes is not.
 
-// Defer non-critical scripts
-<script src="analytics.js" defer />
+## Fix the critical path first
 
-// Break up long tasks
-async function processLargeDataset(data: any[]) {
-  for (let i = 0; i < data.length; i += 100) {
-    await scheduler.yield() // Yield to browser
-    processChunk(data.slice(i, i + 100))
-  }
-}
-```
+Most slow pages have the same shape: the browser waits on the server, then waits on CSS and fonts, then discovers a late hero image, then parses too much JavaScript.
 
-#### Cumulative Layout Shift (CLS)
-**Target: < 0.1**
+Do this in order:
 
-Measures visual stability - unexpected layout shifts.
-
-```typescript
-import { onCLS } from 'web-vitals'
-
-onCLS((metric) => {
-  console.log('CLS:', metric.value)
-})
-```
-
-**Optimization:**
-```tsx
-// Always include dimensions
-<img 
-  src="/product.jpg" 
-  width={400} 
-  height={300} 
-  alt="Product" 
-/>
-
-// Reserve space for dynamic content
-<div style={{ minHeight: '200px' }}>
-  {content || <Skeleton />}
-</div>
-
-// Font loading
-<link
-  rel="preload"
-  href="/fonts/inter.woff2"
-  as="font"
-  type="font/woff2"
-  crossOrigin="anonymous"
-/>
-```
-
-### Additional Metrics
-
-#### Time to First Byte (TTFB)
-```typescript
-import { onTTFB } from 'web-vitals'
-
-onTTFB((metric) => {
-  console.log('TTFB:', metric.value)
-})
-
-// Optimize TTFB
-// - Use CDN
-// - Enable HTTP/2 or HTTP/3
-// - Optimize server response time
-// - Use edge caching
-```
-
-#### First Contentful Paint (FCP)
-```typescript
-import { onFCP } from 'web-vitals'
-
-onFCP((metric) => {
-  console.log('FCP:', metric.value)
-})
-```
-
-#### Interaction to Next Paint (INP)
-```typescript
-import { onINP } from 'web-vitals'
-
-onINP((metric) => {
-  console.log('INP:', metric.value)
-})
-```
-
-## Critical Rendering Path
-
-### Optimization Steps
+1. Make the HTML arrive quickly. Cache, CDN, and a fast origin beat frontend tricks.
+2. Let the browser find the LCP resource early. Preload the hero image. Do not lazy-load it.
+3. Keep CSS for the first screen small. Defer the rest.
+4. Load fonts with `font-display: swap` or `optional`, and subset them.
+5. Ship less JavaScript on the first route.
 
 ```html
-<!DOCTYPE html>
-<html>
-<head>
-  <!-- Critical CSS inline -->
-  <style>
-    /* Above-the-fold styles */
-    .header { /* ... */ }
-    .hero { /* ... */ }
-  </style>
-  
-  <!-- Preconnect to external domains -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://api.example.com">
-  
-  <!-- Preload critical resources -->
-  <link rel="preload" href="/fonts/inter.woff2" as="font" crossorigin>
-  <link rel="preload" href="/hero.jpg" as="image">
-  
-  <!-- DNS prefetch for later resources -->
-  <link rel="dns-prefetch" href="https://analytics.example.com">
-</head>
-<body>
-  <!-- Content -->
-  
-  <!-- Load non-critical CSS -->
-  <link rel="stylesheet" href="/styles.css" media="print" onload="this.media='all'">
-  
-  <!-- Defer JavaScript -->
-  <script src="/app.js" defer></script>
-</body>
-</html>
+<link rel="preconnect" href="https://cdn.example.com" />
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/hero.avif" as="image" />
+<img src="/hero.avif" alt="" width="1200" height="630" fetchpriority="high" />
 ```
 
-## JavaScript Performance
+In Next.js, `priority` on the LCP `Image` is the same idea.
 
-### Code Splitting
+## Images
 
-```typescript
-// Route-based splitting
-const Dashboard = lazy(() => import('./Dashboard'))
-const Settings = lazy(() => import('./Settings'))
+Images are still the easiest win.
 
-function App() {
-  return (
-    <Suspense fallback={<Loader />}>
-      <Routes>
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/settings" element={<Settings />} />
-      </Routes>
-    </Suspense>
-  )
-}
-
-// Component-based splitting
-const Chart = lazy(() => import('./Chart'))
-
-function Analytics() {
-  const [showChart, setShowChart] = useState(false)
-  
-  return (
-    <div>
-      <button onClick={() => setShowChart(true)}>
-        Show Chart
-      </button>
-      {showChart && (
-        <Suspense fallback={<Spinner />}>
-          <Chart />
-        </Suspense>
-      )}
-    </div>
-  )
-}
-```
-
-### Tree Shaking
-
-```typescript
-// ❌ Imports entire library
-import _ from 'lodash'
-
-// ✅ Import only what you need
-import { debounce } from 'lodash-es'
-
-// ✅ Or use individual packages
-import debounce from 'lodash.debounce'
-```
-
-### Bundle Analysis
-
-```bash
-# Next.js
-ANALYZE=true npm run build
-
-# Webpack
-npm install -D webpack-bundle-analyzer
-```
-
-```javascript
-// webpack.config.js
-const BundleAnalyzerPlugin = require('webpack-bundle-analyzer').BundleAnalyzerPlugin
-
-module.exports = {
-  plugins: [
-    new BundleAnalyzerPlugin()
-  ]
-}
-```
-
-## Image Optimization
-
-### Modern Formats
+- Serve AVIF or WebP, with a fallback when you must
+- Set width and height so the layout does not shift
+- Use `sizes` and `srcset` so phones do not download desktop assets
+- Lazy-load below-the-fold images only
+- Compress. A 2MB PNG hero is a product bug
 
 ```tsx
-<picture>
-  <source srcSet="/hero.avif" type="image/avif" />
-  <source srcSet="/hero.webp" type="image/webp" />
-  <img src="/hero.jpg" alt="Hero image" />
-</picture>
-```
-
-### Responsive Images
-
-```tsx
-<img
-  src="/small.jpg"
-  srcSet="
-    /small.jpg 400w,
-    /medium.jpg 800w,
-    /large.jpg 1200w
-  "
-  sizes="
-    (max-width: 400px) 100vw,
-    (max-width: 800px) 50vw,
-    33vw
-  "
-  alt="Responsive image"
+<Image
+  src="/hero.jpg"
+  alt="Product dashboard"
+  width={1200}
+  height={630}
+  priority
+  sizes="(max-width: 768px) 100vw, 1200px"
 />
 ```
 
-### Lazy Loading
+Native `loading="lazy"` is enough for most below-the-fold images. Intersection Observer is for custom cases, not a default ritual.
+
+## Fonts
+
+Self-host. Preload the one face used above the fold. Prefer a variable font if you actually use several weights. Subset to the scripts you ship.
+
+```css
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+```
+
+`font-display: optional` is stricter and can avoid a late swap. Use it when a fallback is acceptable.
+
+## JavaScript and the main thread
+
+INP dies when the main thread is busy. The usual causes are a large bundle, a heavy hydration pass, and expensive work on every keystroke or render.
+
+- Split by route first, then by heavy widgets
+- Import the function you need, not the whole library
+- Defer third-party scripts
+- Break long tasks, or move them off the interaction path
+- Virtualize long lists
 
 ```tsx
-// Native lazy loading
-<img src="/image.jpg" loading="lazy" alt="Lazy loaded" />
-
-// Intersection Observer
-function LazyImage({ src, alt }: { src: string; alt: string }) {
-  const [imageSrc, setImageSrc] = useState<string | null>(null)
-  const imgRef = useRef<HTMLImageElement>(null)
-  
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setImageSrc(src)
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '50px' }
-    )
-    
-    if (imgRef.current) {
-      observer.observe(imgRef.current)
-    }
-    
-    return () => observer.disconnect()
-  }, [src])
-  
-  return (
-    <img
-      ref={imgRef}
-      src={imageSrc || undefined}
-      alt={alt}
-      style={{ backgroundColor: '#f0f0f0' }}
-    />
-  )
-}
+const Chart = dynamic(() => import("./Chart"), {
+  loading: () => <ChartSkeleton />,
+});
 ```
-
-### Image CDN
 
 ```typescript
-// Imgix, Cloudinary, or custom CDN
-function optimizedImage(url: string, options: ImageOptions) {
-  const params = new URLSearchParams({
-    w: options.width.toString(),
-    h: options.height?.toString() || '',
-    q: options.quality?.toString() || '80',
-    fm: options.format || 'auto',
-    fit: options.fit || 'crop'
-  })
-  
-  return `https://cdn.example.com/${url}?${params}`
-}
+// Avoid this
+import _ from "lodash";
 
-// Usage
-<img src={optimizedImage('hero.jpg', { width: 800, format: 'webp' })} />
+// Prefer this
+import debounce from "lodash.debounce";
 ```
 
-## Font Optimization
+Memoization is not a performance strategy by itself. `useMemo`, `useCallback`, and `memo` help when a child is actually expensive and the props are stable. They add noise when sprinkled everywhere. Profile first.
 
-### Font Loading Strategies
+`useTransition` and `useDeferredValue` are useful when typing should stay urgent and filtering can wait.
 
-```css
-/* font-display values */
-@font-face {
-  font-family: 'Inter';
-  src: url('/fonts/inter.woff2') format('woff2');
-  
-  /* Show fallback, swap when loaded */
-  font-display: swap;
-  
-  /* OR: Block briefly, swap after */
-  font-display: block;
-  
-  /* OR: Show fallback, optional font */
-  font-display: optional;
+```tsx
+const [query, setQuery] = useState("");
+const [isPending, startTransition] = useTransition();
+
+function handleChange(event: ChangeEvent<HTMLInputElement>) {
+  const nextQuery = event.target.value;
+  setQuery(nextQuery);
+  startTransition(() => {
+    setResults(search(nextQuery));
+  });
 }
 ```
 
-### Variable Fonts
+## Layout stability
 
-```css
-@font-face {
-  font-family: 'Inter Variable';
-  src: url('/fonts/inter-var.woff2') format('woff2-variations');
-  font-weight: 100 900; /* Full weight range */
-  font-display: swap;
-}
+CLS is usually missing dimensions, late-loading fonts, or injected banners.
 
-.text {
-  font-family: 'Inter Variable';
-  font-weight: 450; /* Any value between 100-900 */
-}
+- Reserve space for images, embeds, and async panels
+- Avoid inserting content above what the person is reading
+- Prefer skeletons that match the final layout
+- Animate transform and opacity, not height, unless you have measured the shift
+
+```tsx
+<div className="min-h-48">{content ?? <Skeleton />}</div>
 ```
 
-### Subsetting
+## Caching and the network
 
-```bash
-# Create subset with only Latin characters
-pyftsubset font.ttf \
-  --output-file=font-subset.woff2 \
-  --flavor=woff2 \
-  --layout-features=* \
-  --unicodes=U+0000-00FF
-```
+A fast frontend cannot hide a slow origin.
 
-## Caching Strategies
-
-### HTTP Caching
+- Put static assets on a CDN with long-lived cache headers
+- Use `stale-while-revalidate` for data that can be slightly old
+- Compress with Brotli or gzip
+- Prefer HTTP/2 or HTTP/3
+- Deduplicate identical in-flight requests
+- Paginate list endpoints
 
 ```typescript
-// Next.js API Route
 export async function GET() {
-  return new Response(JSON.stringify(data), {
+  return Response.json(data, {
     headers: {
-      // Cache for 1 hour, revalidate in background
-      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
-      
-      // Or: No cache
-      'Cache-Control': 'no-store',
-      
-      // Or: Cache with must revalidate
-      'Cache-Control': 'public, max-age=3600, must-revalidate'
-    }
-  })
+      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+    },
+  });
 }
 ```
 
-### Service Worker Caching
+Service workers help repeat visits and offline shells. They also create stale-cache bugs. Add one when the product needs it, not because a checklist said so.
+
+## Backend work that shows up in the UI
+
+Slow queries become slow pages. Treat data access as part of web performance.
+
+Index the columns you filter and join on. Watch for N+1 queries. Pool connections. Cache hot reads in process or in Redis when the data can tolerate it.
+
+```sql
+CREATE INDEX idx_orders_user_status ON orders (user_id, status);
+```
 
 ```typescript
-// sw.js
-const CACHE_NAME = 'v1'
-const STATIC_ASSETS = [
-  '/',
-  '/styles.css',
-  '/app.js',
-  '/logo.svg'
-]
+// N+1: one query per user
+const users = await db.user.findMany();
+for (const user of users) {
+  user.posts = await db.post.findMany({ where: { userId: user.id } });
+}
 
-// Install
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_ASSETS))
-  )
-})
-
-// Fetch - Network falling back to cache
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        const responseClone = response.clone()
-        caches.open(CACHE_NAME)
-          .then(cache => cache.put(event.request, responseClone))
-        return response
-      })
-      .catch(() => caches.match(event.request))
-  )
-})
+// Better: load the relation in one pass
+const users = await db.user.findMany({
+  include: { posts: true },
+});
 ```
-
-## Resource Hints
-
-```html
-<!-- Preconnect: Establish early connection -->
-<link rel="preconnect" href="https://api.example.com">
-
-<!-- DNS Prefetch: Resolve DNS early -->
-<link rel="dns-prefetch" href="https://analytics.example.com">
-
-<!-- Preload: Fetch critical resource -->
-<link rel="preload" href="/hero.jpg" as="image">
-<link rel="preload" href="/font.woff2" as="font" crossorigin>
-
-<!-- Prefetch: Fetch for next navigation -->
-<link rel="prefetch" href="/next-page.js">
-
-<!-- Prerender: Render next page (use sparingly) -->
-<link rel="prerender" href="/dashboard">
-
-<!-- Module Preload: Preload ES modules -->
-<link rel="modulepreload" href="/app.js">
-```
-
-## React Performance
-
-### Memoization
 
 ```typescript
-// useMemo for expensive calculations
-function ExpensiveList({ items, filter }: Props) {
-  const filteredItems = useMemo(() => {
-    console.log('Filtering items...')
-    return items.filter(item => item.category === filter)
-  }, [items, filter])
-  
-  return <List items={filteredItems} />
-}
+async function getUsers({ page = 1, limit = 20 } = {}) {
+  const [data, total] = await Promise.all([
+    db.user.findMany({ skip: (page - 1) * limit, take: limit }),
+    db.user.count(),
+  ]);
 
-// useCallback for function props
-function Parent() {
-  const [count, setCount] = useState(0)
-  
-  const handleClick = useCallback(() => {
-    console.log('Button clicked')
-  }, []) // No dependencies = never changes
-  
-  return <ExpensiveChild onClick={handleClick} />
+  return { data, total, page, limit };
 }
-
-// React.memo for component memoization
-const ExpensiveChild = memo(({ onClick }: Props) => {
-  console.log('Rendering ExpensiveChild')
-  return <button onClick={onClick}>Click me</button>
-})
 ```
 
-### Virtual Scrolling
+For GraphQL, DataLoader exists to batch and cache per-request lookups. Without it, a nested field becomes an N+1 machine.
 
 ```typescript
-import { FixedSizeList } from 'react-window'
-
-function VirtualList({ items }: { items: Item[] }) {
-  return (
-    <FixedSizeList
-      height={600}
-      itemCount={items.length}
-      itemSize={50}
-      width="100%"
-    >
-      {({ index, style }) => (
-        <div style={style}>
-          {items[index].name}
-        </div>
-      )}
-    </FixedSizeList>
-  )
-}
+const userLoader = new DataLoader(async (ids: readonly string[]) => {
+  const users = await db.user.findMany({
+    where: { id: { in: [...ids] } },
+  });
+  const byId = new Map(users.map((user) => [user.id, user]));
+  return ids.map((id) => byId.get(id) ?? null);
+});
 ```
 
-### Concurrent Features
+## Budgets and monitoring
 
-```typescript
-// useTransition for non-urgent updates
-function SearchResults() {
-  const [query, setQuery] = useState('')
-  const [isPending, startTransition] = useTransition()
-  
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    // Urgent: Update input
-    setQuery(e.target.value)
-    
-    // Non-urgent: Update results
-    startTransition(() => {
-      setSearchResults(search(e.target.value))
-    })
-  }
-  
-  return (
-    <>
-      <input value={query} onChange={handleChange} />
-      {isPending && <Spinner />}
-      <Results />
-    </>
-  )
-}
+Set a budget before the page grows: JavaScript weight, image weight, LCP, INP. Fail CI when the budget breaks. A budget that only lives in a doc will lose to the next feature.
 
-// useDeferredValue for deferred updates
-function FilteredList({ items, filter }: Props) {
-  const deferredFilter = useDeferredValue(filter)
-  
-  const filtered = useMemo(() => {
-    return items.filter(item => item.includes(deferredFilter))
-  }, [items, deferredFilter])
-  
-  return <List items={filtered} />
-}
-```
-
-## Network Optimization
-
-### Request Optimization
-
-```typescript
-// Parallel requests
-const [users, posts, comments] = await Promise.all([
-  fetch('/api/users'),
-  fetch('/api/posts'),
-  fetch('/api/comments')
-])
-
-// Request deduplication
-const cache = new Map()
-
-async function fetchWithCache(url: string) {
-  if (cache.has(url)) {
-    return cache.get(url)
-  }
-  
-  const promise = fetch(url).then(r => r.json())
-  cache.set(url, promise)
-  
-  return promise
-}
-
-// Debounced requests
-import { debounce } from 'lodash-es'
-
-const searchDebounced = debounce(async (query: string) => {
-  const results = await fetch(`/api/search?q=${query}`)
-  // ...
-}, 300)
-```
-
-### Compression
-
-```typescript
-// Enable compression in Next.js
-// next.config.js
-module.exports = {
-  compress: true, // Enables gzip
-}
-
-// Express
-import compression from 'compression'
-app.use(compression())
-
-// Custom Brotli compression
-import { brotliCompress } from 'zlib'
-
-const compressed = await new Promise((resolve, reject) => {
-  brotliCompress(buffer, (err, result) => {
-    if (err) reject(err)
-    else resolve(result)
-  })
-})
-```
-
-## Performance Monitoring
-
-### Real User Monitoring (RUM)
-
-```typescript
-// Custom performance tracking
-class PerformanceTracker {
-  private metrics: Map<string, number> = new Map()
-  
-  mark(name: string) {
-    performance.mark(name)
-  }
-  
-  measure(name: string, startMark: string, endMark: string) {
-    performance.measure(name, startMark, endMark)
-    const measure = performance.getEntriesByName(name)[0]
-    this.metrics.set(name, measure.duration)
-    
-    // Send to analytics
-    this.sendToAnalytics(name, measure.duration)
-  }
-  
-  private sendToAnalytics(name: string, duration: number) {
-    navigator.sendBeacon('/analytics', JSON.stringify({
-      metric: name,
-      duration,
-      timestamp: Date.now()
-    }))
-  }
-}
-
-// Usage
-const tracker = new PerformanceTracker()
-
-tracker.mark('api-call-start')
-await fetchData()
-tracker.mark('api-call-end')
-tracker.measure('api-call', 'api-call-start', 'api-call-end')
-```
-
-### Performance Budget
-
-```javascript
-// webpack.config.js
-module.exports = {
-  performance: {
-    maxEntrypointSize: 250000, // 250kb
-    maxAssetSize: 100000, // 100kb
-    hints: 'error' // or 'warning'
-  }
-}
-```
-
-## Performance Testing
-
-### Lighthouse CI
-
-```yaml
-# .github/workflows/lighthouse.yml
-name: Lighthouse CI
-on: [push]
-
-jobs:
-  lighthouse:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - name: Run Lighthouse
-        uses: treosh/lighthouse-ci-action@v9
-        with:
-          urls: |
-            https://example.com
-            https://example.com/about
-          budgetPath: ./budget.json
-          uploadArtifacts: true
-```
+Watch field data, not only lab runs. Lighthouse and WebPageTest explain a problem. Chrome UX Report, Vercel Analytics, Sentry, or your own RUM tell you whether real people still hit it.
 
 ```json
-// budget.json
 {
-  "budget": [
+  "budgets": [
     {
       "path": "/*",
-      "timings": [
-        {
-          "metric": "interactive",
-          "budget": 3000
-        },
-        {
-          "metric": "first-contentful-paint",
-          "budget": 1000
-        }
-      ],
-      "resourceSizes": [
-        {
-          "resourceType": "script",
-          "budget": 300
-        },
-        {
-          "resourceType": "image",
-          "budget": 500
-        }
-      ]
+      "resourceSizes": [{ "resourceType": "script", "budget": 300 }],
+      "timings": [{ "metric": "interactive", "budget": 3000 }]
     }
   ]
 }
 ```
 
-## Best Practices
+## What I skip
 
-### Do
-✅ Measure before optimizing
-✅ Set performance budgets
-✅ Monitor real user metrics
-✅ Optimize images and fonts
-✅ Use code splitting
-✅ Implement caching strategies
-✅ Minimize third-party scripts
-✅ Use modern formats (AVIF, WebP)
+I do not start with micro-optimizing React renders. I do not add a service worker to a marketing page with three routes. I do not chase a perfect Lighthouse score on a page that already feels instant for real users.
 
-### Don't
-❌ Premature optimization
-❌ Ignore Core Web Vitals
-❌ Load everything upfront
-❌ Use large frameworks unnecessarily
-❌ Block the main thread
-❌ Skip compression
-❌ Forget mobile performance
-❌ Ignore analytics
+Measure, fix the largest wait, measure again. That loop beats a 40-item checklist.
 
 ## Tools
 
-- **Lighthouse**: Performance auditing
-- **WebPageTest**: Detailed performance testing
-- **Chrome DevTools**: Profiling and debugging
-- **Bundle Analyzers**: Webpack, Next.js
-- **Web Vitals**: Google's metrics library
-- **SpeedCurve**: Performance monitoring
-- **Calibre**: Performance tracking
-
+- Chrome DevTools and the Performance panel
+- Lighthouse and Lighthouse CI
+- WebPageTest
+- `web-vitals`
+- Bundle analyzers for Next.js or Webpack
+- Production RUM from your host or error tracker

@@ -1,47 +1,84 @@
 ---
 title: Feature Flags
-description: Control feature rollouts and experimentation with feature flags
+description: Ship code dark, release it on purpose, and keep a way to turn it off
 ---
 
 # Feature Flags
 
-Feature flags (feature toggles) enable you to deploy code but control when and to whom features are released.
+A feature flag separates deploy from release. The code can land on `main` while the behavior stays off, limited to a cohort, or ready to kill if it misbehaves.
 
-## What are Feature Flags?
+I use flags when a change is risky, incomplete, or needs a gradual rollout. I do not use them as a substitute for finishing the work.
 
-A feature flag is a conditional statement that controls whether code is executed or not.
+## When a flag is worth it
+
+Use a flag when:
+
+- The feature cannot ship in one PR, but the code needs to merge
+- You want a canary: staff, then 5%, then everyone
+- You need a kill switch for a dependency or a new path
+- An experiment needs two variants, which is [A/B Testing](/docs/product-experimentation/ab-testing)
+
+Skip a flag when the change is small, reversible by deploy, and easy to verify. Every flag is a second code path. Two flags that interact become four paths.
+
+## Types, kept distinct
+
+- **Release flag:** hide unfinished or risky behavior
+- **Experiment flag:** assign variants and measure
+- **Ops flag:** disable a dependency, a write path, or a expensive feature
+- **Permission flag:** entitle a plan or a beta group
+
+Do not overload one boolean for all four. A release flag that also means "paid plan" will be impossible to retire.
+
+## Implementation
+
+The call site should read as a product decision, not as config soup.
 
 ```typescript
-if (featureFlag.isEnabled('new-checkout')) {
-  return <NewCheckout />
-} else {
-  return <OldCheckout />
+if (flags.isEnabled("new-checkout", { userId })) {
+  return <NewCheckout />;
+}
+
+return <CurrentCheckout />;
+```
+
+Evaluate flags on the server when the result affects auth, pricing, or data. Client-only flags flicker and can leak unreleased UI.
+
+Keep the default safe. If the flag service is down, the old path should win unless the flag is an ops kill switch with a documented fail-open or fail-closed rule.
+
+```typescript
+type FlagContext = {
+  userId?: string;
+  plan?: "free" | "pro";
+};
+
+function isEnabled(name: string, context: FlagContext): boolean {
+  const flag = flagStore.get(name);
+  if (!flag) return false;
+  if (flag.allowList?.includes(context.userId ?? "")) return true;
+  return flag.rollout > 0 && inRollout(context.userId, flag.rollout);
 }
 ```
 
-## Types of Feature Flags
+A hosted tool such as LaunchDarkly, Unleash, Flagsmith, or PostHog is worth it once more than one service needs the same flags. A config file is enough for a single app with a few release flags.
 
-- **Release flags**: Control feature rollout
-- **Experiment flags**: A/B testing
-- **Ops flags**: Circuit breakers, kill switches
-- **Permission flags**: User-based access
+## Rollout and cleanup
 
-## Basic Implementation
+Ship the flag off. Turn it on for yourself. Then staff. Then a percentage. Watch errors, latency, and the metric the feature was supposed to move.
 
-```typescript
-interface FeatureFlag {
-  name: string
-  enabled: boolean
-  rollout?: number // 0-100%
-  users?: string[]
-}
+When the feature is fully on and stable, delete the flag and the old path. A flag that lives for a year is technical debt with a dashboard.
+
+```markdown
+Flag: new-checkout
+Owner: checkout
+Default: off
+Kill: yes
+Remove by: 2026-03-01
 ```
 
-## Tools
+Name flags after the behavior, not the ticket number. `new-checkout` is searchable. `flag-1842` is not.
 
-- LaunchDarkly
-- Split.io
-- Flagsmith
-- Unleash
-- PostHog
+## What I skip
 
+I skip flags for copy tweaks. I skip nested flags. I skip leaving both UIs in the codebase "just in case" after the rollout is done.
+
+A flag is a temporary seam. Treat it that way.

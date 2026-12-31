@@ -1,59 +1,129 @@
 ---
 title: API
-description: API design principles, best practices, and implementation patterns
+description: Design HTTP APIs that are boring, explicit, and hard to misuse
 ---
 
 # API
 
-A comprehensive guide to designing and building robust, scalable APIs.
+An API is a contract. Clients should be able to guess the next request from the last one, and failures should say what happened without leaking internals.
 
-## Overview
+I default to a resource-oriented HTTP API with JSON, clear status codes, and a published schema. GraphQL is worth it when clients truly need different shapes of the same graph. It is not a personality.
 
-APIs (Application Programming Interfaces) are the backbone of modern software systems, enabling communication between different services and applications.
+## Default: boring HTTP
 
-## Key Principles
+Use nouns for resources and HTTP methods for intent:
 
-### RESTful Design
-- Use appropriate HTTP methods (GET, POST, PUT, DELETE, PATCH)
-- Resource-based URLs
-- Stateless communication
-- Proper status codes
-
-### GraphQL
-- Query exactly what you need
-- Single endpoint
-- Strong typing
-- Efficient data fetching
-
-## Best Practices
-
-### Versioning
 ```
-/api/v1/users
-/api/v2/users
+GET    /v1/invoices
+POST   /v1/invoices
+GET    /v1/invoices/{id}
+PATCH  /v1/invoices/{id}
+DELETE /v1/invoices/{id}
 ```
 
-### Authentication & Authorization
-- JWT tokens
-- OAuth 2.0
-- API keys
-- Rate limiting
+Keep URLs stable. Put filters in the query string. Do not invent a new verb endpoint unless the action is not a resource update, such as `POST /v1/invoices/{id}/send`.
 
-### Error Handling
+Be strict with status codes:
+
+- `200` / `201` / `204` for success
+- `400` for a malformed request
+- `401` when the caller is not authenticated
+- `403` when the caller is authenticated and not allowed
+- `404` when the resource is missing or hidden
+- `409` for a conflict, such as a duplicate
+- `422` when the payload is well-formed and invalid
+- `429` when the caller is rate limited
+- `500` when the server failed
+
+Do not return `200` with `{ "success": false }`.
+
+## Request and response shape
+
+Pick one envelope and keep it. I prefer the resource itself on success, and a consistent error object on failure.
+
+```json
+{
+  "id": "inv_123",
+  "status": "draft",
+  "total": 150000,
+  "currency": "IDR"
+}
+```
+
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Invalid email format",
-    "details": []
+    "code": "validation_error",
+    "message": "currency must be a 3-letter code",
+    "details": [{ "field": "currency", "issue": "invalid" }]
   }
 }
 ```
 
-## Documentation
+`message` is for humans. `code` is for clients. Do not make clients parse English.
 
-Always provide clear, comprehensive API documentation using tools like:
-- OpenAPI/Swagger
-- Postman Collections
-- API Blueprint
+Use ISO 8601 timestamps in UTC. Use minor units or decimal strings for money, and say which. Never send a float and hope.
 
+## Lists, pagination, and filters
+
+Never return an unbounded list.
+
+```
+GET /v1/invoices?status=open&limit=20&cursor=inv_123
+```
+
+Cursor pagination is the safer default for changing data. Offset pagination is fine for admin tables with stable sorts.
+
+Return enough metadata for the client to fetch the next page:
+
+```json
+{
+  "data": [],
+  "nextCursor": "inv_456"
+}
+```
+
+## Auth, idempotency, and abuse
+
+Authenticate every non-public route. Authorize on the server, per resource. A hidden button is not access control.
+
+- Browser apps: secure, HTTP-only cookies or a well-reviewed session scheme
+- Machine clients: scoped API keys or OAuth client credentials
+- User-delegated access: OAuth 2.0, with short-lived tokens
+
+Make writes safe to retry. Clients will retry. Networks will drop the response after the server already committed.
+
+```
+POST /v1/payments
+Idempotency-Key: 8f3c2c1e-...
+```
+
+Rate limit by caller, not only by IP. Log the key, the route, and the decision. Do not log secrets or full tokens.
+
+## Versioning
+
+Version when you must break a contract. `/v1` in the path is obvious and easy to route. Header versioning is tidier and easier to forget.
+
+Additive changes do not need a new version: a new optional field, a new endpoint, a new enum value if clients ignore unknowns.
+
+Breaking changes do: renaming a field, changing a type, changing auth, changing error meaning.
+
+Deprecate in public. Give a date. Keep the old version alive long enough for real clients to move.
+
+## GraphQL, when it earns the cost
+
+Use GraphQL when several clients need different slices of a connected graph and you can afford schema discipline, persisted queries, and N+1 protection.
+
+If the product is a handful of screens with known payloads, REST is less machinery. If you do choose GraphQL, put DataLoader in front of nested resolvers and treat the schema as the contract.
+
+## Documentation is part of the API
+
+Publish OpenAPI for HTTP APIs. Include auth, error codes, pagination, and an example for every write. A Postman collection is a convenience. The schema is the source of truth.
+
+If a field is deprecated, say so in the schema. If a route is internal, do not pretend it is public.
+
+## What I skip
+
+I skip RPC-over-HTTP with `/doThing` for ordinary CRUD. I skip returning 500 for validation errors. I skip undocumented query params that only the original frontend knows.
+
+The API should be dull enough that a new client can be written from the docs alone.

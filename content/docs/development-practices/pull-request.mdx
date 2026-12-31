@@ -1,52 +1,67 @@
 ---
 title: Pull Request
-description: Best practices for creating and reviewing pull requests
+description: How to open a pull request that is small, reviewable, and honest about risk
 ---
 
 # Pull Request
 
-Pull requests (PRs) are a cornerstone of collaborative software development, enabling code review and knowledge sharing.
+A pull request is a proposal to merge one branch into another, usually after review. It is also a request for someone else's attention. The job is to make that attention cheap: one change, a clear reason, and enough evidence that the reviewer can say yes or no without reconstructing the work.
 
-## What is a Pull Request?
+If a PR needs a meeting to explain, it is too big or too vague.
 
-A pull request is a proposal to merge code changes from one branch into another, typically reviewed by team members before merging.
+## The bar
 
-## Creating Good Pull Requests
+I want a PR to answer four questions without a call:
 
-### Size Matters
+1. What changed?
+2. Why did it need to change?
+3. How do I know it works?
+4. What should I look at first?
+
+Everything else is supporting detail.
+
+## Keep it small
+
+Small means reviewable in one sitting. A useful default is one intent: a fix, a feature slice, a refactor, or a dependency bump. Mixing those makes every comment harder.
+
 ```
-❌ Large PR:
+Too large:
 - 2,000 lines changed
 - 50 files modified
-- Multiple features
-- Hard to review
+- multiple features
+- hard to review
 
-✅ Small PR:
-- 200 lines changed
-- 5 files modified
-- Single feature/fix
-- Easy to review
+Reviewable:
+- about 200 lines
+- a handful of files
+- a single feature or fix
+- easy to review
 ```
 
-### One Thing at a Time
+One thing at a time:
+
 ```typescript
-// ❌ Bad: Multiple unrelated changes
+// Too much in one PR
 // - Add user authentication
 // - Fix typo in header
 // - Refactor database queries
 // - Update dependencies
 
-// ✅ Good: Single focused change
+// Focused
 // - Add user authentication
 ```
 
-## PR Title
+If the work is large, split it. Land the refactor first. Land the feature behind a flag if it cannot ship incomplete. A stacked series of small PRs is kinder than one heroic branch.
 
-### Format
+Do not sneak unrelated cleanup into a feature PR. Open a second PR.
+
+## Title
+
+Use a conventional title so the history stays searchable:
+
 ```
 <type>(<scope>): <description>
 
-Examples:
 feat(auth): add OAuth2 integration
 fix(api): resolve rate limiting bug
 docs(readme): update installation steps
@@ -55,25 +70,21 @@ test(auth): add integration tests
 chore(deps): update dependencies
 ```
 
-### Good Titles
+Good titles say what landed:
+
 ```
-✅ fix(checkout): resolve payment calculation error
-✅ feat(dashboard): add user analytics widget
-✅ perf(api): reduce response time by 40%
-✅ docs(api): add authentication examples
+fix(checkout): resolve payment calculation error
+feat(dashboard): add user analytics widget
+perf(api): reduce response time by 40%
+docs(api): add authentication examples
 ```
 
-### Bad Titles
-```
-❌ "Fixed stuff"
-❌ "WIP"
-❌ "Updates"
-❌ "Changes"
-```
+Skip titles like `WIP`, `updates`, `changes`, or `fixed stuff`. If the work is not ready, keep it in draft.
 
-## PR Description
+## Description
 
-### Template
+The description should be short and specific. A template helps if people otherwise forget the four questions. Do not let the template become theater.
+
 ```markdown
 ## Description
 Brief summary of what this PR does and why.
@@ -81,47 +92,47 @@ Brief summary of what this PR does and why.
 ## Changes
 - List of specific changes made
 - Another change
-- One more change
 
 ## Type of Change
-- [ ] Bug fix (non-breaking change that fixes an issue)
-- [ ] New feature (non-breaking change that adds functionality)
-- [ ] Breaking change (fix or feature that would break existing functionality)
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Breaking change
 - [ ] Documentation update
 
 ## Testing
 How was this tested? What scenarios were covered?
 
 ## Screenshots
-If applicable, add screenshots to help explain your changes.
+If applicable, add screenshots to help explain UI changes.
 
 ## Related Issues
 Closes #123
 Related to #456
 ```
 
-### Example Description
+A filled example:
+
 ```markdown
 ## Description
-Adds OAuth2 authentication support using Google and GitHub providers. Users can now sign in with their existing accounts instead of creating new credentials.
+Adds OAuth2 authentication with Google and GitHub. Users can sign in with an existing account instead of creating new credentials.
 
 ## Changes
 - Implement OAuth2 flow with Passport.js
 - Add Google and GitHub provider configurations
 - Create callback routes for OAuth providers
-- Add "Sign in with Google/GitHub" buttons to login page
-- Store OAuth tokens in database
-- Add tests for OAuth flow
+- Add sign-in buttons to the login page
+- Store OAuth tokens in the database
+- Add tests for the OAuth flow
 
 ## Type of Change
 - [x] New feature
 
 ## Testing
-- Tested OAuth flow with Google account
-- Tested OAuth flow with GitHub account
+- Tested OAuth flow with a Google account
+- Tested OAuth flow with a GitHub account
 - Verified error handling for invalid tokens
 - Tested account linking with existing users
-- Added integration tests (see tests/auth/oauth.test.ts)
+- Added integration tests in tests/auth/oauth.test.ts
 
 ## Screenshots
 [Login page with OAuth buttons]
@@ -129,290 +140,268 @@ Adds OAuth2 authentication support using Google and GitHub providers. Users can 
 [Successful authentication]
 
 ## Security Considerations
-- OAuth tokens are encrypted in database
+- OAuth tokens are encrypted in the database
 - CSRF protection enabled
 - State parameter validated
 
 ## Related Issues
-Closes #234 (Add social login)
-Related to #156 (User authentication)
+Closes #234
+Related to #156
 ```
 
-## Before Submitting
+Screenshots or a short clip are worth it for UI changes. Reviewers should not have to boot the app to see a spacing fix.
 
-### Self-Review Checklist
-- [ ] Code follows team style guide
-- [ ] Self-review completed
+## Before you ask for review
+
+Self-review first. Read the diff as if you did not write it.
+
+- [ ] Code follows the team style guide
+- [ ] The PR does one thing
+- [ ] The title and description match the diff
 - [ ] Tests added and passing
-- [ ] Documentation updated
-- [ ] No console.logs or debug code
+- [ ] Documentation updated if the contract changed
+- [ ] No `console.log` or debug code
 - [ ] No commented-out code
 - [ ] Commits are clean and meaningful
-- [ ] Branch is up to date with base
+- [ ] UI changes include screenshots
+- [ ] The branch is up to date with the base
 
-### Code Quality
 ```typescript
-// ❌ Before cleanup
+// Not ready for review
 function processData(data) {
-  console.log('processing...', data) // Debug log
-  // const oldApproach = data.map(...) // Old code
-  const result = data.filter(x => x.isValid).map(x => ({
+  console.log("processing...", data);
+  // const oldApproach = data.map(...)
+  const result = data.filter((x) => x.isValid).map((x) => ({
     id: x.id,
     name: x.name,
     email: x.email,
     // phone: x.phone // Maybe later?
-  }))
-  return result
+  }));
+  return result;
 }
 
-// ✅ After cleanup
-function processData(data: User[]): ProcessedUser[] {
-  return data
-    .filter(user => user.isValid)
-    .map(user => ({
+// Ready
+function processUsers(users: User[]): ProcessedUser[] {
+  return users
+    .filter((user) => user.isValid)
+    .map((user) => ({
       id: user.id,
       name: user.name,
-      email: user.email
-    }))
+      email: user.email,
+    }));
 }
 ```
 
-## Requesting Review
+## Requesting review
 
-### Choose Reviewers
+Ask people who know the area. For a risky change, ask for two. Include someone newer when the change is a good teaching diff, not when you need a fast unblock.
+
 ```markdown
 Request review from:
-- Team members familiar with the codebase
-- Subject matter experts
-- At least 2 reviewers for critical changes
-- Junior developers (for learning)
+- Teammates familiar with this code
+- A subject matter expert if the change is specialized
+- At least two reviewers for critical changes
 ```
 
-### Add Context
+Tell them where to look:
+
 ```markdown
-@reviewer Notes for review:
-- Focus on the authentication flow in auth.service.ts
-- The API changes are documented in docs/api.md
-- Database migration is in migrations/20240115_add_oauth.sql
-- Please check security implications
+Please focus on the authentication flow in auth.service.ts.
+The API changes are documented in docs/api.md.
+The migration is in migrations/20240115_add_oauth.sql.
+Please check the security implications.
 ```
 
-## Responding to Feedback
+## Responding to review
 
-### Be Open and Professional
+Treat comments as collaboration. Answer questions. Fix blocking issues. Push back when a suggestion would make the change worse, and say why.
+
 ```markdown
-❌ "This is how it's supposed to work."
-✅ "Good point! I'll update that."
+Unhelpful:
+"This is how it's supposed to work."
+"That's not my responsibility."
+"Whatever, I'll change it."
 
-❌ "That's not my responsibility."
-✅ "I see what you mean. I'll create a follow-up issue for that."
-
-❌ "Whatever, I'll change it."
-✅ "Thanks for the feedback. Updated in commit abc123."
+Useful:
+"Good point. I'll update that."
+"I see what you mean. I'll create a follow-up issue for that."
+"Thanks. Updated in abc123."
+"I kept the current shape because the mapper is shared with invoices. Happy to extract it in a follow-up."
 ```
 
-### Address All Comments
-```markdown
-When a comment is:
-- Valid: Fix it and respond "Fixed in abc123"
-- Question: Answer clearly
-- Suggestion: Discuss trade-offs
-- Optional: Decide if it improves code
+Address every comment:
 
-Mark conversations as resolved once addressed.
-```
+- Valid: fix it and reply `Fixed in abc123`
+- Question: answer clearly
+- Suggestion: discuss the trade-off
+- Optional: decide whether it improves the code
 
-### Push Additional Commits
+Mark threads resolved when the work is done.
+
+Do not force-push after review has started unless you are cleaning history right before merge and the team expects it. `--force-with-lease` is the only force push I want to see.
+
 ```bash
-# Don't force push after review has started
+# Default after review has started
 git add .
 git commit -m "address review feedback"
 git push
 
-# Unless you're cleaning up commits before final merge
+# Only when cleaning commits before the final merge
 git rebase -i HEAD~3
 git push --force-with-lease
 ```
 
-## Reviewing Pull Requests
+## Reviewing someone else's PR
 
-### Review Checklist
+Review the change that was asked for. Style nits can wait if CI already enforces style. The deeper review habits live in [Code Review](/docs/development-practices/code-review).
 
-#### Functionality
-- [ ] Code does what it's supposed to do
+### Checklist
+
+Functionality:
+
+- [ ] Code does what the description claims
 - [ ] Edge cases are handled
 - [ ] Error handling is appropriate
 - [ ] No obvious bugs
 
-#### Code Quality
+Code quality:
+
 - [ ] Code is readable and maintainable
 - [ ] Naming is clear and consistent
 - [ ] No unnecessary complexity
 - [ ] Follows team conventions
-- [ ] No code duplication
+- [ ] No unexplained duplication
 
-#### Testing
+Testing:
+
 - [ ] Tests are included
 - [ ] Tests are meaningful
 - [ ] Edge cases are tested
 - [ ] Tests are maintainable
 
-#### Security
+Security:
+
 - [ ] No security vulnerabilities
 - [ ] Input is validated
 - [ ] Secrets are not hardcoded
-- [ ] Authentication/authorization is correct
+- [ ] Authentication and authorization are correct
 
-#### Performance
+Performance:
+
 - [ ] No obvious performance issues
-- [ ] Database queries are optimized
-- [ ] Large datasets handled efficiently
-- [ ] Caching used appropriately
+- [ ] Database queries are reasonable
+- [ ] Large datasets are handled efficiently
+- [ ] Caching is used where it actually helps
 
-### Types of Comments
+### Types of comments
 
-#### Blocking (Must Fix)
+Label the weight so the author knows what blocks merge.
+
 ```markdown
-❌ This will cause a memory leak. Please fix before merging.
+Blocking:
+This will cause a memory leak. Please fix before merging.
+Security: user input is not sanitized. This is vulnerable to XSS.
 
-❌ Security issue: User input is not sanitized. This is vulnerable to XSS attacks.
+Suggestion:
+Consider using a Map here for O(1) lookups instead of array.find().
+This could use the utility we already have in utils.ts.
+
+Question:
+Why are we using setTimeout here? Is there a race condition?
+Could you explain the reasoning behind this approach?
+
+Nit:
+Consider renaming this to isUserAuthenticated.
+Missing comma here for consistency.
+
+Praise:
+Great use of TypeScript generics here.
+Excellent test coverage for the edge cases.
 ```
 
-#### Suggestion (Should Consider)
-```markdown
-💡 Consider using a Map here for O(1) lookups instead of O(n) with array.find().
-
-💡 This could be simplified using the utility function we created in utils.ts
-```
-
-#### Question (Seeking Clarification)
-```markdown
-❓ Why are we using setTimeout here? Is there a race condition we're handling?
-
-❓ Could you explain the reasoning behind this approach?
-```
-
-#### Nitpick (Optional)
-```markdown
-nit: Consider renaming this to `isUserAuthenticated` for clarity.
-
-nit: Missing comma here for consistency.
-```
-
-#### Praise (Positive Feedback)
-```markdown
-✨ Great use of TypeScript generics here!
-
-✨ Excellent test coverage for edge cases!
-```
-
-### Writing Good Review Comments
+Write comments a person can act on:
 
 ```markdown
-❌ Bad:
+Weak:
 "This is wrong."
 "Why did you do it this way?"
 "This doesn't work."
 
-✅ Good:
-"This will throw an error if items is empty. Consider adding a check: `if (!items.length) return []`"
+Better:
+"This will throw if items is empty. Consider adding a check: if (!items.length) return []"
 
-"I see you're using a linear search here. Since this runs on every render, consider using a Map for O(1) lookup:
-```typescript
-const itemMap = new Map(items.map(i => [i.id, i]))
-```
-"
+"This runs on every render and uses a linear search. A Map would make the lookup cheaper if the list grows."
 
-"This approach works, but have you considered using our existing `useAuth` hook? It handles token refresh automatically."
+"This approach works. Have you considered the existing useAuth hook? It already handles token refresh."
 ```
 
-### Suggesting Code
+If you suggest code, keep it small and explain the point:
+
 ````markdown
 Instead of:
+
 ```typescript
-const valid = data.filter(x => x.active).length > 0
+const valid = data.filter((x) => x.active).length > 0;
 ```
 
 Consider:
+
 ```typescript
-const hasActiveItems = data.some(item => item.active)
+const hasActiveItems = data.some((item) => item.active);
 ```
 
-This is more readable and stops iterating once it finds a match.
+This is easier to read and stops once it finds a match.
 ````
+
+Praise is useful when something is genuinely well done. It is not a substitute for reading the diff.
 
 ## Merging
 
-### Merge Strategies
+Pick one merge style and keep it consistent.
 
-#### Merge Commit
+**Merge commit** preserves the branch history:
+
 ```bash
 git merge feature-branch
-# Creates merge commit
-# Preserves full history
-# Good for feature branches
 ```
 
-#### Squash and Merge
+**Squash and merge** combines the branch into one commit. This is my default when the branch is a pile of WIP commits:
+
 ```bash
 git merge --squash feature-branch
-# Combines all commits into one
-# Cleaner history
-# Good for PRs with many small commits
 ```
 
-#### Rebase and Merge
+**Rebase and merge** replays commits onto `main` for a linear history, when the commits are already meaningful:
+
 ```bash
 git rebase main
-# Replays commits on top of main
-# Linear history
-# Good for keeping clean history
 ```
 
-### Before Merging
+Before merge:
+
 - [ ] All comments addressed
 - [ ] Required approvals received
-- [ ] CI/CD checks passing
+- [ ] CI checks passing
 - [ ] Branch is up to date
 - [ ] No merge conflicts
 - [ ] Tests are passing
 
-### After Merging
+After merge, delete the branch and update local `main`:
+
 ```bash
-# Delete the feature branch
 git branch -d feature-branch
 git push origin --delete feature-branch
 
-# Update your local main
 git checkout main
 git pull
 ```
 
-## PR Best Practices
+## Templates
 
-### Do
-✅ Keep PRs small and focused
-✅ Write descriptive titles and descriptions
-✅ Add tests for new features
-✅ Update documentation
-✅ Respond to feedback promptly
-✅ Be respectful and professional
-✅ Review your own code first
-✅ Link related issues
+Use a more specific template when the generic one is too vague.
 
-### Don't
-❌ Submit massive PRs
-❌ Mix unrelated changes
-❌ Ignore review feedback
-❌ Force push after review
-❌ Take feedback personally
-❌ Submit untested code
-❌ Leave commented-out code
-❌ Skip the description
+### Bug fix
 
-## PR Templates
-
-### Bug Fix Template
 ```markdown
 ## Bug Description
 What was the bug?
@@ -430,7 +419,8 @@ How did you verify the fix?
 Fixes #123
 ```
 
-### Feature Template
+### Feature
+
 ```markdown
 ## Feature Description
 What does this feature do?
@@ -442,7 +432,7 @@ Why do we need this?
 How does it work?
 
 ## UI Changes
-Screenshots/videos of UI changes
+Screenshots or videos of UI changes
 
 ## Testing
 How was this tested?
@@ -454,7 +444,8 @@ Link to updated docs
 Implements #123
 ```
 
-### Refactoring Template
+### Refactor
+
 ```markdown
 ## What Changed
 What was refactored?
@@ -463,7 +454,7 @@ What was refactored?
 Why was this refactored?
 
 ## Impact
-What's the impact?
+What is the impact?
 
 ## Testing
 How did you ensure nothing broke?
@@ -472,40 +463,34 @@ How did you ensure nothing broke?
 Part of #123
 ```
 
-## Common Issues
+## Common friction
 
-### Merge Conflicts
+**Merge conflicts.** Update the branch with latest `main`, resolve, and push. Do not leave a conflicted PR sitting for days.
+
 ```bash
-# Update your branch with latest main
 git checkout feature-branch
 git fetch origin
 git merge origin/main
-
-# Resolve conflicts
-# Edit conflicting files
+# resolve conflicts
 git add .
 git commit
 git push
 ```
 
-### Failed CI/CD
+**Red CI.** Reproduce locally, fix the failure, and push. Do not ask for review on a red build unless the failure is unrelated and you say so.
+
 ```bash
-# Pull latest changes
 git pull
-
-# Run tests locally
 npm test
-
-# Fix issues
-# Commit and push
+# fix issues
 git add .
 git commit -m "fix: resolve failing tests"
 git push
 ```
 
-### Stale Branch
+**Stale branch.** Update it. A PR that cannot merge is not ready.
+
 ```bash
-# Update with latest main
 git checkout main
 git pull
 git checkout feature-branch
@@ -513,21 +498,45 @@ git rebase main
 git push --force-with-lease
 ```
 
+## Do and don't
+
+Do:
+
+- Keep PRs small and focused
+- Write a descriptive title and description
+- Add tests for new behavior
+- Update documentation when the contract changes
+- Respond to feedback promptly
+- Review your own code first
+- Link related issues
+
+Don't:
+
+- Submit a massive PR
+- Mix unrelated changes
+- Ignore review feedback
+- Force-push after review without a reason
+- Take feedback personally
+- Submit untested code
+- Leave commented-out code
+- Skip the description
+
 ## Tools
 
-- **GitHub**: Pull requests and code review
-- **GitLab**: Merge requests
-- **Bitbucket**: Pull requests
-- **Danger**: Automate code review
-- **CodeStream**: Review in IDE
-- **Reviewable**: Advanced code review
+GitHub, GitLab, and Bitbucket are enough to start. Danger can automate repetitive review checks. CodeStream and Reviewable are optional if the team already lives in them.
+
+I do not need a special review tool if the PR is small and the description is honest.
 
 ## Metrics
 
-Track PR metrics to improve:
+If review is actually slow, these are useful signals:
+
 - Time to first review
 - Time to merge
 - Number of review cycles
 - PR size distribution
 - Review participation
 
+A dashboard nobody reads is not. Track the numbers only if the team will change behavior because of them.
+
+Related notes: [Commit Message](/docs/development-practices/commit-message), [Code Review](/docs/development-practices/code-review), [Version Control](/docs/development-practices/version-control).

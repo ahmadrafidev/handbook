@@ -1,63 +1,79 @@
 ---
 title: Version Control
-description: Git workflows, branching strategies, and version control best practices
+description: Use Git as a collaboration tool with short branches, honest commits, and a main branch that can ship
 ---
 
 # Version Control
 
-Version control is essential for managing code changes, collaborating with teams, and maintaining project history.
+Git is how the team shares work without stepping on each other. The workflow matters more than the command list. I want `main` to stay releasable, branches to stay short, and history to explain why a change landed.
 
-## Git Fundamentals
+## Default: GitHub Flow
 
-### Core Concepts
-- Commits: Snapshots of your code
-- Branches: Parallel development lines
-- Merges: Combining changes
-- Remote repositories: Shared code storage
+For most product work I use GitHub Flow:
 
-## Branching Strategies
+1. Branch from `main`
+2. Make a focused change
+3. Open a pull request
+4. Review, fix, merge
+5. Deploy from `main`
 
-### Git Flow
 ```
-main (production)
-├── develop (integration)
-    ├── feature/user-authentication
-    ├── feature/payment-integration
-    └── hotfix/security-patch
+main
+ └── feat/invoice-rounding
 ```
 
-### GitHub Flow
-- Simple, trunk-based development
-- Feature branches off main
-- Pull requests for review
-- Deploy from main
+This is enough when you deploy continuously or at least frequently. It keeps integration cheap.
 
-### Trunk-Based Development
-- Short-lived feature branches
-- Continuous integration
-- Feature flags for incomplete work
+## When I would not use Git Flow
 
-## Best Practices
+Git Flow (`develop`, `release/*`, `hotfix/*`) is built for scheduled releases and multiple supported versions. It adds ceremony. If you ship from `main` several times a week, `develop` becomes a second trunk and every merge costs extra.
 
-### Commit Messages
+Use Git Flow, or something like it, when you truly maintain release branches. Do not adopt it because a tutorial drew a nice tree.
+
+## Trunk-based work
+
+Trunk-based development is GitHub Flow with even shorter branches. Incomplete work hides behind flags instead of long-lived branches. That is the right default for a team that deploys often.
+
+Long-lived feature branches are where conflicts and surprise integrations go to grow.
+
+## Commits
+
+A commit should be a coherent step, with a message that says why the step exists.
+
 ```
-feat: add user authentication
-fix: resolve memory leak in image processing
-docs: update API documentation
-refactor: simplify payment validation logic
-```
-
-### Branching Conventions
-```
-feature/feature-name
-bugfix/bug-description
-hotfix/critical-fix
-release/v1.2.0
+fix(checkout): round tax after quantity
+feat(auth): add Google sign-in
+refactor(api): extract invoice mapper
 ```
 
-## Tools & Workflows
-- Git hooks for automation
-- Rebase vs merge strategies
-- Cherry-picking commits
-- Stashing work in progress
+Avoid `WIP`, `updates`, and `asdf`. Details live in [Commit Message](/docs/development-practices/commit-message).
 
+I do not need a perfect history on a private branch. I do want a readable history on `main`. Squash messy WIP commits at merge if the team prefers that. Keep commits separate when they tell a useful story.
+
+## Branches and names
+
+Name branches after the work:
+
+```
+feat/invoice-rounding
+fix/session-refresh
+chore/biome-upgrade
+```
+
+Keep them short-lived. Rebase or merge `main` in before review if the branch has drifted. Use `--force-with-lease` if you must rewrite a branch you own. Do not rewrite `main`.
+
+## Everyday Git, used carefully
+
+- **Merge** when you want to preserve the branch as it happened
+- **Rebase** when you want a linear history and the branch is yours
+- **Cherry-pick** for a specific fix, not as a substitute for merging
+- **Stash** for a short interruption, not as long-term storage
+- **Hooks** for format and test checks that should not depend on memory
+
+If a command rewrites shared history, stop and ask whether anyone else has pulled it.
+
+## Pull requests are the gate
+
+Version control without review is just backup. The branch is not done when it compiles on your machine. It is done when the PR is small, described, and merged. See [Pull Request](/docs/development-practices/pull-request).
+
+Release numbers and SemVer live in [Software Versioning](/docs/advanced-topics/software-versioning). This note is about how the team moves code.
