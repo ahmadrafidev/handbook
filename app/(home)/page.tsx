@@ -43,11 +43,10 @@ export default function HomePage() {
 
           <div className="space-y-2 text-center">
             <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-              devbook - an opinionated engineering handbook
+              an opinionated handbook for software engineers
             </h1>
             <p className="text-fd-muted-foreground">
-              a highly curated collection of notes, learnings, and personal
-              references.
+              a highly curated collection of software engineering notes, principles, and practices.
             </p>
           </div>
         </div>
