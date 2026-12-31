@@ -7,7 +7,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
       {children}
       {/* Footer */}
       <footer className="w-full px-6 pt-10 pb-6">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-4">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-4">
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:contents">
             <FooterLink href="https://rafiwirana.xyz/">About Me</FooterLink>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-start-3 sm:justify-end">
