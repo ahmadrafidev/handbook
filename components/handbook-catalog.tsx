@@ -13,6 +13,13 @@ const aiSkillCollections = [
     description:
       "Emil Kowalski's agent skills for designing, animating, and reviewing interfaces.",
   },
+  {
+    title: "Interfaces Skills",
+    url: "https://interfaces.dev/skills",
+    source: "interfaces.dev",
+    description:
+      "Jakub Krehel's agent skills for building, reviewing, and polishing interfaces.",
+  },
 ];
 
 export function StartHereNotes({ notes }: { notes: CatalogPage[] }) {
@@ -132,7 +139,7 @@ export function AiSkillsSection() {
       <h2 className="text-sm font-medium text-fd-muted-foreground">
         AI Skills
       </h2>
-      <div className="grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {aiSkillCollections.map((collection) => (
           <a
             key={collection.url}
