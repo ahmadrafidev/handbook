@@ -6,12 +6,20 @@ export default function Layout({ children }: LayoutProps<"/">) {
     <HomeLayout {...baseOptions()}>
       {children}
       {/* Footer */}
-      <footer className="w-full px-6 py-6">
-        <div className="mx-auto grid w-full max-w-4xl grid-cols-[1fr_auto] items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
-          <div className="flex flex-wrap items-center gap-4">
+      <footer className="w-full px-6 pt-10 pb-6">
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-4">
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:contents">
             <FooterLink href="https://rafiwirana.xyz/">About Me</FooterLink>
-          </div>
-          <p className="order-last col-span-2 flex items-center justify-center gap-1 text-sm text-fd-foreground sm:order-none sm:col-span-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-start-3 sm:justify-end">
+              <FooterLink href="https://linkedin.com/in/ahmadrafiwirana">
+                LinkedIn
+              </FooterLink>
+              <FooterLink href="https://github.com/ahmadrafidev/handbook">
+                GitHub
+              </FooterLink>
+            </div>
+          </nav>
+          <p className="flex items-center gap-1 text-sm text-fd-foreground sm:col-start-2 sm:row-start-1 sm:justify-center">
             built by{" "}
             <a
               href="https://x.com/rafiiwirana"
@@ -22,14 +30,6 @@ export default function Layout({ children }: LayoutProps<"/">) {
               Rafi
             </a>
           </p>
-          <div className="flex flex-wrap items-center justify-end gap-4">
-            <FooterLink href="https://linkedin.com/in/ahmadrafiwirana">
-              LinkedIn
-            </FooterLink>
-            <FooterLink href="https://github.com/ahmadrafidev/handbook">
-              GitHub
-            </FooterLink>
-          </div>
         </div>
       </footer>
     </HomeLayout>

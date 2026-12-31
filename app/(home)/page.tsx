@@ -7,9 +7,9 @@ import {
   ToolsCategoryStrip,
 } from "@/components/handbook-catalog";
 import {
-  getNotesSections,
+  getRepresentativeNotes,
+  getRepresentativeTools,
   getStartHereNotes,
-  getToolsCategories,
 } from "@/lib/catalog";
 
 export const metadata: Metadata = {
@@ -19,11 +19,11 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   const startHereNotes = getStartHereNotes();
-  const notesSections = getNotesSections();
-  const toolsCategories = getToolsCategories();
+  const representativeNotes = getRepresentativeNotes();
+  const representativeTools = getRepresentativeTools();
 
   return (
-    <main className="flex flex-1 flex-col px-6 py-12 md:py-16">
+    <main className="flex flex-1 flex-col px-6 pt-12 pb-24 md:pt-16 md:pb-32">
       <div className="mx-auto w-full max-w-4xl space-y-10">
         {/* Header */}
         <div className="space-y-4">
@@ -46,14 +46,15 @@ export default function HomePage() {
               an opinionated handbook for software engineers
             </h1>
             <p className="text-fd-muted-foreground">
-              a highly curated collection of software engineering notes, principles, and practices.
+              a highly curated collection of software engineering notes,
+              principles, and practices.
             </p>
           </div>
         </div>
 
         <StartHereNotes notes={startHereNotes} />
-        <NotesSectionMap sections={notesSections} />
-        <ToolsCategoryStrip categories={toolsCategories} />
+        <NotesSectionMap notes={representativeNotes} />
+        <ToolsCategoryStrip categories={representativeTools} />
         <AiSkillsSection />
       </div>
     </main>

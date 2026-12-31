@@ -1,9 +1,15 @@
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
-import type { CatalogPage, CatalogSection } from "@/lib/catalog";
+import type { CatalogPage } from "@/lib/catalog";
 
-const cardClassName =
-  "rounded-lg border border-fd-border bg-fd-card transition-colors hover:bg-fd-accent";
+const sectionLinkClassName =
+  "text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground";
+
+const catalogRowClassName =
+  "group -mx-3 block rounded-lg p-3 transition-colors duration-200 hover:bg-zinc-200 dark:hover:bg-zinc-900";
+
+const catalogTitleClassName =
+  "font-medium transition-colors duration-200 group-hover:text-zinc-700 dark:group-hover:text-zinc-300";
 
 const aiSkillCollections = [
   {
@@ -22,6 +28,25 @@ const aiSkillCollections = [
   },
 ];
 
+function CatalogLinkList({ pages }: { pages: CatalogPage[] }) {
+  return (
+    <ul className="space-y-1">
+      {pages.map((page) => (
+        <li key={page.url}>
+          <Link href={page.url} className={catalogRowClassName}>
+            <h3 className={catalogTitleClassName}>{page.title}</h3>
+            {page.description ? (
+              <p className="mt-0.5 text-sm text-fd-muted-foreground">
+                {page.description}
+              </p>
+            ) : null}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function StartHereNotes({ notes }: { notes: CatalogPage[] }) {
   if (notes.length === 0) return null;
 
@@ -30,66 +55,23 @@ export function StartHereNotes({ notes }: { notes: CatalogPage[] }) {
       <h2 className="text-sm font-medium text-fd-muted-foreground">
         Start here
       </h2>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {notes.map((note) => (
-          <Link
-            key={note.url}
-            href={note.url}
-            className={`${cardClassName} p-4`}
-          >
-            <h3 className="font-medium">{note.title}</h3>
-            {note.description ? (
-              <p className="mt-1 text-sm text-fd-muted-foreground">
-                {note.description}
-              </p>
-            ) : null}
-          </Link>
-        ))}
-      </div>
+      <CatalogLinkList pages={notes} />
     </section>
   );
 }
 
-export function NotesSectionMap({ sections }: { sections: CatalogSection[] }) {
-  if (sections.length === 0) return null;
+export function NotesSectionMap({ notes }: { notes: CatalogPage[] }) {
+  if (notes.length === 0) return null;
 
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-medium text-fd-muted-foreground">Notes</h2>
-        <Link
-          href="/docs"
-          className="text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
-        >
-          Introduction
+        <Link href="/docs" className={sectionLinkClassName}>
+          Find out more
         </Link>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {sections.map((section) => (
-          <article key={section.href} className={`${cardClassName} p-4`}>
-            <Link href={section.href} className="flex items-center gap-2">
-              {section.icon ? (
-                <span className="text-fd-muted-foreground [&_svg]:size-4">
-                  {section.icon}
-                </span>
-              ) : null}
-              <h3 className="font-medium">{section.title}</h3>
-            </Link>
-            <ul className="mt-3 space-y-1.5">
-              {section.pages.map((page) => (
-                <li key={page.url}>
-                  <Link
-                    href={page.url}
-                    className="text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
-                  >
-                    {page.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
-      </div>
+      <CatalogLinkList pages={notes} />
     </section>
   );
 }
@@ -105,29 +87,11 @@ export function ToolsCategoryStrip({
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-medium text-fd-muted-foreground">Tools</h2>
-        <Link
-          href="/tools"
-          className="text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
-        >
-          All tools
+        <Link href="/tools" className={sectionLinkClassName}>
+          Find out more
         </Link>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((category) => (
-          <Link
-            key={category.url}
-            href={category.url}
-            className={`${cardClassName} px-3 py-2.5`}
-          >
-            <h3 className="text-sm font-medium">{category.title}</h3>
-            {category.description ? (
-              <p className="mt-0.5 line-clamp-2 text-xs text-fd-muted-foreground">
-                {category.description}
-              </p>
-            ) : null}
-          </Link>
-        ))}
-      </div>
+      <CatalogLinkList pages={categories} />
     </section>
   );
 }
@@ -139,28 +103,29 @@ export function AiSkillsSection() {
       <h2 className="text-sm font-medium text-fd-muted-foreground">
         AI Skills
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <ul className="space-y-1">
         {aiSkillCollections.map((collection) => (
-          <a
-            key={collection.url}
-            href={collection.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${cardClassName} p-4`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="font-medium">{collection.title}</h3>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-fd-muted-foreground">
-                {collection.source}
-                <ExternalLink className="size-3" aria-hidden="true" />
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-fd-muted-foreground">
-              {collection.description}
-            </p>
-          </a>
+          <li key={collection.url}>
+            <a
+              href={collection.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={catalogRowClassName}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className={catalogTitleClassName}>{collection.title}</h3>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-fd-muted-foreground">
+                  {collection.source}
+                  <ExternalLink className="size-3" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-0.5 text-sm text-fd-muted-foreground">
+                {collection.description}
+              </p>
+            </a>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
